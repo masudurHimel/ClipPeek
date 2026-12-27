@@ -25,7 +25,7 @@ Replace Clipy with a personal clipboard history app for macOS that makes no netw
    - Copied text appears; ⇧⌘V opens the menu at the pointer while another app is in front.
    - 1–9 and clicking copy an item, and ⌘V then pastes it into the app you were using.
    - Holding Option deletes a single item. Pause, Clear and Launch at Login work.
-   - History survives quitting and reopening, which proves Keychain access works in the sandbox. If it does not, the menu says "Keychain unavailable".
+   - With Save History After Quit on, history survives quitting and reopening, which proves Keychain access works in the sandbox. With it off, history is gone and no Keychain prompt appears. If it does not, the menu says "Keychain unavailable".
    - A password copied from a password manager is not recorded.
    - What macOS does about "Paste from Other Apps", and whether allowing it sticks.
 4. Confirm the privacy claims:
@@ -34,11 +34,14 @@ Replace Clipy with a personal clipboard history app for macOS that makes no netw
 
 ## Must stay true
 
-- No network code, and no `com.apple.security.network.*` entitlement. `build.sh` fails if one appears.
+- The main app has no network code and no `com.apple.security.network.*` entitlement. `build.sh` fails if one appears.
+- Only `Updater/` may use the network: one GET to the GitHub Releases API, on a click or, if turned on, once a day. Automatic checks stay off by default.
+- `UpdateService` takes no arguments, so clipboard text cannot reach the helper.
 - App Sandbox stays on.
 - No Accessibility permission, so no simulated ⌘V. The user pastes.
-- No third-party dependencies, telemetry or auto-updater.
-- History is never written to disk unencrypted. Without a Keychain key it stays in memory.
+- No third-party dependencies or telemetry. Updates are never downloaded or installed automatically.
+- History is in memory only by default. Saving is opt-in, and the Keychain is not touched until it is turned on.
+- History is never written to disk unencrypted. Turning saving off deletes the file.
 - Clipboard types are checked before content is read, so concealed and transient items are never read.
 
 ## Files
@@ -48,7 +51,10 @@ Replace Clipy with a personal clipboard history app for macOS that makes no netw
 | `Sources/App.swift` | Entry point, clipboard polling (0.5 s), menu, actions |
 | `Sources/HistoryStore.swift` | History, AES-GCM file, Keychain key |
 | `Sources/HotKey.swift` | ⇧⌘V through Carbon `RegisterEventHotKey` |
-| `Tests/main.swift`, `test.sh` | Storage checks |
+| `Sources/UpdateChecker.swift` | Version comparison, daily schedule, call to the helper |
+| `Shared/UpdateService.swift` | The interface between the app and the helper |
+| `Updater/` | The network helper (XPC service), its plist and entitlements |
+| `Tests/main.swift`, `test.sh` | Storage and version checks |
 | `build.sh` | Build, sign, verify the sandbox, optional install |
 | `Info.plist`, `ClipPeek.entitlements`, `README.md` | Configuration and user guide |
 

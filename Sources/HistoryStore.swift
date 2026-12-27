@@ -2,14 +2,14 @@ import CryptoKit
 import Foundation
 import Security
 
-/// Text history, newest first. Saved as one AES-GCM encrypted file; the key lives in your login Keychain.
+/// Text history, newest first. Memory only, unless given a key: then also saved as one AES-GCM encrypted file.
 struct HistoryStore {
     static let maxItems = 30
     static let maxItemBytes = 200_000
 
     private(set) var items: [String] = []
-    /// Nil when the Keychain is unavailable: history is then kept in memory only and never written to disk.
-    private let key: SymmetricKey?
+    /// Nil when saving is off or the Keychain is unavailable: nothing is then written to disk.
+    private var key: SymmetricKey?
     private let file: URL
 
     var isPersistent: Bool { key != nil }
@@ -17,14 +17,33 @@ struct HistoryStore {
     init(file: URL, key: SymmetricKey?) {
         self.file = file
         self.key = key
-        guard let key, let sealed = try? Data(contentsOf: file) else { return }
+        if let key { items = Self.load(file, key: key) }
+    }
+
+    private static func load(_ file: URL, key: SymmetricKey) -> [String] {
+        guard let sealed = try? Data(contentsOf: file) else { return [] }
         do {
             let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: sealed), using: key)
-            items = Array(try JSONDecoder().decode([String].self, from: plain).prefix(Self.maxItems))
+            return Array(try JSONDecoder().decode([String].self, from: plain).prefix(maxItems))
         } catch {
             // Wrong key or damaged file: start empty. The next copy replaces the file.
             NSLog("ClipPeek: saved history could not be decrypted, starting empty")
+            return []
         }
+    }
+
+    /// Current items stay on top of any that were saved earlier.
+    mutating func startSaving(key: SymmetricKey) {
+        self.key = key
+        let earlier = Self.load(file, key: key).filter { !items.contains($0) }
+        items = Array((items + earlier).prefix(Self.maxItems))
+        save()
+    }
+
+    /// Deletes the saved copy; the current list stays in memory.
+    mutating func stopSaving() {
+        key = nil
+        try? FileManager.default.removeItem(at: file)
     }
 
     mutating func add(_ text: String) {

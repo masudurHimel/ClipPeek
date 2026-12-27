@@ -45,12 +45,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var lastChangeCount = 0
     private var isPaused = false
     private var isMenuOpen = false
+    private var updateTimer: Timer?
+    private var isCheckingForUpdates = false
+    private var availableUpdate: String?
+
+    private static let saveHistoryKey = "saveHistory" // off until turned on in the menu
+    private static let autoCheckKey = "autoCheckForUpdates" // off until turned on in the menu
+    private static let lastCheckKey = "lastUpdateCheck"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("ClipPeek", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        history = HistoryStore(file: folder.appendingPathComponent("history.enc"), key: KeychainKey.loadOrCreate())
+        // The Keychain is touched only when saving is on.
+        let key = UserDefaults.standard.bool(forKey: Self.saveHistoryKey) ? KeychainKey.loadOrCreate() : nil
+        history = HistoryStore(file: folder.appendingPathComponent("history.enc"), key: key)
 
         menu.delegate = self
         menu.autoenablesItems = false
@@ -69,6 +78,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         timer.tolerance = 0.1
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+
+        updateTimer = Timer.scheduledTimer(timeInterval: 3600, target: self, selector: #selector(autoCheckForUpdates), userInfo: nil, repeats: true)
+        updateTimer?.tolerance = 600
+        autoCheckForUpdates()
     }
 
     // MARK: - Recording
@@ -123,15 +136,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
-        if history?.isPersistent == false {
+        let savesHistory = UserDefaults.standard.bool(forKey: Self.saveHistoryKey)
+        if savesHistory, history?.isPersistent == false {
             addItem("Keychain unavailable: history is not saved", action: nil)
         }
         if hotKey == nil {
             addItem("Shortcut ⇧⌘V is used by another app", action: nil)
         }
         addItem("Pause Recording", action: #selector(togglePause)).state = isPaused ? .on : .off
+        addItem("Save History After Quit", action: #selector(toggleSaveHistory)).state = history?.isPersistent == true ? .on : .off
         addItem("Launch at Login", action: #selector(toggleLaunchAtLogin)).state = SMAppService.mainApp.status == .enabled ? .on : .off
         addItem("Clear History", action: #selector(clearHistory)).isEnabled = !items.isEmpty
+        menu.addItem(.separator())
+        if let availableUpdate {
+            addItem("Update Available: v\(availableUpdate)…", action: #selector(openReleasesPage))
+        }
+        addItem(isCheckingForUpdates ? "Checking for Updates…" : "Check for Updates… (v\(UpdateChecker.currentVersion))",
+                action: isCheckingForUpdates ? nil : #selector(checkForUpdates))
+        addItem("Check for Updates Automatically", action: #selector(toggleAutoCheck)).state =
+            UserDefaults.standard.bool(forKey: Self.autoCheckKey) ? .on : .off
         menu.addItem(.separator())
         addItem("Quit ClipPeek", action: #selector(quit), key: "q", modifiers: .command)
     }
@@ -181,6 +204,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateIcon()
     }
 
+    @objc private func toggleSaveHistory() {
+        // If access was denied at launch, clicking retries instead of deleting the saved file.
+        if history?.isPersistent == true {
+            UserDefaults.standard.set(false, forKey: Self.saveHistoryKey)
+            history?.stopSaving()
+        } else if let key = KeychainKey.loadOrCreate() {
+            UserDefaults.standard.set(true, forKey: Self.saveHistoryKey)
+            history?.startSaving(key: key)
+        } else {
+            UserDefaults.standard.set(false, forKey: Self.saveHistoryKey)
+            let alert = NSAlert()
+            alert.messageText = "History is not being saved"
+            alert.informativeText = "ClipPeek needs Keychain access to encrypt saved history. Turn this on again and choose Always Allow."
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
+    }
+
     @objc private func toggleLaunchAtLogin() {
         do {
             if SMAppService.mainApp.status == .enabled {
@@ -192,6 +233,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSApp.activate(ignoringOtherApps: true)
             NSAlert(error: error).runModal()
         }
+    }
+
+    // MARK: - Updates
+
+    @objc private func checkForUpdates() {
+        runUpdateCheck(showResult: true)
+    }
+
+    @objc private func toggleAutoCheck() {
+        let isOn = !UserDefaults.standard.bool(forKey: Self.autoCheckKey)
+        UserDefaults.standard.set(isOn, forKey: Self.autoCheckKey)
+        autoCheckForUpdates()
+    }
+
+    @objc private func autoCheckForUpdates() {
+        let last = UserDefaults.standard.object(forKey: Self.lastCheckKey) as? Date
+        guard UserDefaults.standard.bool(forKey: Self.autoCheckKey), UpdateChecker.isDue(last: last, now: Date()) else { return }
+        runUpdateCheck(showResult: false)
+    }
+
+    private func runUpdateCheck(showResult: Bool) {
+        guard !isCheckingForUpdates else { return }
+        isCheckingForUpdates = true
+        UserDefaults.standard.set(Date(), forKey: Self.lastCheckKey)
+        Task {
+            let result = await UpdateChecker.check()
+            isCheckingForUpdates = false
+            switch result {
+            case .available(let version): availableUpdate = version
+            case .upToDate: availableUpdate = nil
+            case .failed: break
+            }
+            if showResult { show(result) }
+        }
+    }
+
+    private func show(_ result: UpdateChecker.Result) {
+        let alert = NSAlert()
+        switch result {
+        case .upToDate:
+            alert.messageText = "ClipPeek is up to date"
+            alert.informativeText = "You have v\(UpdateChecker.currentVersion)."
+        case .available(let version):
+            alert.messageText = "ClipPeek v\(version) is available"
+            alert.informativeText = "You have v\(UpdateChecker.currentVersion)."
+            alert.addButton(withTitle: "Open Releases Page")
+            alert.addButton(withTitle: "Later")
+        case .failed(let problem):
+            alert.messageText = "Could not check for updates"
+            alert.informativeText = problem
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        let response = alert.runModal()
+        if case .available = result, response == .alertFirstButtonReturn { openReleasesPage() }
+    }
+
+    @objc private func openReleasesPage() {
+        NSWorkspace.shared.open(UpdateChecker.releasesPage)
     }
 
     @objc private func quit() {
