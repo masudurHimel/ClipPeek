@@ -1,36 +1,6 @@
 # ClipPeek handoff
 
-Written 27 Dec 2026, moving from Claude chat to Claude Code.
-
-## Goal
-
-Replace Clipy with a personal clipboard history app for macOS that makes no network calls. Only history is needed: no snippets, no images, no auto-paste.
-
-## Status
-
-- The code is complete as a first version, but **it has not been built or run on a Mac as far as this handoff knows**. It was written on Linux.
-- Not known: whether `build.sh install` has been run, and whether Clipy has been removed. Check both first.
-
-| Checked | How |
-|---|---|
-| `HistoryStore` (encryption, limits, delete, clear) | 13 checks passed on Linux, with swift-crypto standing in for CryptoKit |
-| `App.swift`, `HotKey.swift` | Type-checked in Swift 5 and 6 modes against hand-written stubs, not Apple's SDK |
-| `KeychainKey`, `build.sh`, signing, sandbox, shortcut, menu | **Not tested.** Syntax only |
-
-## Do this first
-
-1. `bash test.sh`, then `bash build.sh`. Fix any errors against the real SDK.
-2. `bash build.sh install`, with Clipy quit (both use ⇧⌘V).
-3. Check by hand:
-   - Copied text appears; ⇧⌘V opens the menu at the pointer while another app is in front.
-   - 1–9 and clicking copy an item, and ⌘V then pastes it into the app you were using.
-   - Holding Option deletes a single item. Pause, Clear and Launch at Login work.
-   - With Save History After Quit on, history survives quitting and reopening, which proves Keychain access works in the sandbox. With it off, history is gone and no Keychain prompt appears. If it does not, the menu says "Keychain unavailable".
-   - A password copied from a password manager is not recorded.
-   - What macOS does about "Paste from Other Apps", and whether allowing it sticks.
-4. Confirm the privacy claims:
-   - `codesign -d --entitlements - /Applications/ClipPeek.app` lists only `app-sandbox`.
-   - `lsof -nP -i -a -p "$(pgrep -x ClipPeek)"` prints nothing.
+A personal clipboard history app for macOS that replaces Clipy and makes no network calls beyond an optional update check. Only text history: no snippets, no images, no auto-paste.
 
 ## Must stay true
 
@@ -38,6 +8,7 @@ Replace Clipy with a personal clipboard history app for macOS that makes no netw
 - Only `Updater/` may use the network: one GET to the GitHub Releases API, on a click or, if turned on, once a day. Automatic checks stay off by default.
 - `UpdateService` takes no arguments, so clipboard text cannot reach the helper.
 - App Sandbox stays on.
+- ⌘V is never registered or simulated. The popup opens only with its own shortcut.
 - No Accessibility permission, so no simulated ⌘V. The user pastes.
 - No third-party dependencies or telemetry. Updates are never downloaded or installed automatically.
 - History is in memory only by default. Saving is opt-in, and the Keychain is not touched until it is turned on.
@@ -48,17 +19,20 @@ Replace Clipy with a personal clipboard history app for macOS that makes no netw
 
 | File | Purpose |
 |---|---|
-| `Sources/App.swift` | Entry point, clipboard polling (0.5 s), menu, actions |
+| `Sources/App.swift` | Entry point; opens Settings on first launch and on reopen |
+| `Sources/AppModel.swift` | Settings, clipboard polling (0.5 s), and every action |
+| `Sources/PopupMenu.swift` | The history popup |
+| `Sources/SettingsWindow.swift` | The Settings window and its five tabs |
+| `Sources/MenuLayout.swift` | Folder ranges and menu titles |
+| `Sources/Shortcut.swift`, `Sources/HotKey.swift` | Shortcut rules and labels; registration through Carbon `RegisterEventHotKey` |
 | `Sources/HistoryStore.swift` | History, AES-GCM file, Keychain key |
-| `Sources/HotKey.swift` | ⇧⌘V through Carbon `RegisterEventHotKey` |
 | `Sources/UpdateChecker.swift` | Version comparison, daily schedule, call to the helper |
 | `Shared/UpdateService.swift` | The interface between the app and the helper |
 | `Updater/` | The network helper (XPC service), its plist and entitlements |
-| `Tests/main.swift`, `test.sh` | Storage and version checks |
-| `build.sh` | Build, sign, verify the sandbox, optional install |
-| `Info.plist`, `ClipPeek.entitlements`, `README.md` | Configuration and user guide |
-
-Settings live in code: 30 items, 200 KB per item, text only, macOS 13 or later, bundle ID `local.clippeek`. The list of excluded apps is in `App.swift`.
+| `Tests/main.swift`, `test.sh` | Checks for everything that does not need a screen |
+| `Assets/` | Icon source, `AppIcon.icns`, and the script that redraws it |
+| `build.sh`, `.github/` | Build, sign and verify; checks on pull requests; release from `master` |
+| `Info.plist` | Configuration, and the only place the version is set |
 
 ## Known limits
 

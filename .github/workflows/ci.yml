@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash test.sh
+
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      # Fails if the app is not sandboxed or gains a network permission.
+      - run: bash build.sh universal

@@ -4,27 +4,35 @@ import Security
 
 /// Text history, newest first. Memory only, unless given a key: then also saved as one AES-GCM encrypted file.
 struct HistoryStore {
-    static let maxItems = 30
     static let maxItemBytes = 200_000
 
     private(set) var items: [String] = []
+    private var limit: Int
     /// Nil when saving is off or the Keychain is unavailable: nothing is then written to disk.
     private var key: SymmetricKey?
     private let file: URL
 
     var isPersistent: Bool { key != nil }
 
-    init(file: URL, key: SymmetricKey?) {
+    init(file: URL, key: SymmetricKey?, limit: Int = 30) {
         self.file = file
         self.key = key
-        if let key { items = Self.load(file, key: key) }
+        self.limit = limit
+        if let key { items = Array(Self.load(file, key: key).prefix(limit)) }
+    }
+
+    mutating func setLimit(_ newLimit: Int) {
+        limit = newLimit
+        guard items.count > limit else { return }
+        items = Array(items.prefix(limit))
+        save()
     }
 
     private static func load(_ file: URL, key: SymmetricKey) -> [String] {
         guard let sealed = try? Data(contentsOf: file) else { return [] }
         do {
             let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: sealed), using: key)
-            return Array(try JSONDecoder().decode([String].self, from: plain).prefix(maxItems))
+            return try JSONDecoder().decode([String].self, from: plain)
         } catch {
             // Wrong key or damaged file: start empty. The next copy replaces the file.
             NSLog("ClipPeek: saved history could not be decrypted, starting empty")
@@ -36,7 +44,7 @@ struct HistoryStore {
     mutating func startSaving(key: SymmetricKey) {
         self.key = key
         let earlier = Self.load(file, key: key).filter { !items.contains($0) }
-        items = Array((items + earlier).prefix(Self.maxItems))
+        items = Array((items + earlier).prefix(limit))
         save()
     }
 
@@ -51,7 +59,7 @@ struct HistoryStore {
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         items.removeAll { $0 == text }
         items.insert(text, at: 0)
-        items = Array(items.prefix(Self.maxItems))
+        items = Array(items.prefix(limit))
         save()
     }
 

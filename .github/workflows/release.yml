@@ -1,0 +1,59 @@
+name: Release
+
+# A push to master (including a merged PR) publishes a release if the version in
+# Info.plist has not been tagged yet.
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-master
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read the version
+        id: version
+        run: |
+          VERSION="$(plutil -extract CFBundleShortVersionString raw Info.plist)"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version '$VERSION' in Info.plist is not x.y.z"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if git rev-parse "v$VERSION" >/dev/null 2>&1; then
+            echo "v$VERSION is already released."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test
+        if: steps.version.outputs.new == 'true'
+        run: bash test.sh
+
+      - name: Build
+        if: steps.version.outputs.new == 'true'
+        run: bash build.sh universal
+
+      - name: Package and write the notes
+        if: steps.version.outputs.new == 'true'
+        run: bash .github/package.sh "${{ steps.version.outputs.version }}"
+
+      - name: Publish
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" "ClipPeek-$VERSION.zip" \
+            --target "$GITHUB_SHA" --title "ClipPeek $VERSION" --notes-file notes.md --latest

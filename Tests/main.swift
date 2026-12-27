@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import Carbon.HIToolbox
 var n=0; func ck(_ c:Bool,_ m:String){ n+=1; print(c ? "ok  ":"FAIL",m); if !c {exit(1)} }
 let f=URL(fileURLWithPath:NSTemporaryDirectory()).appendingPathComponent("h-\(UUID()).enc"); let k=SymmetricKey(size:.bits256)
 var h=HistoryStore(file:f,key:k)
@@ -31,4 +32,27 @@ let day: TimeInterval = 86_400, now = Date()
 ck(UpdateChecker.isDue(last: nil, now: now), "never checked: due")
 ck(!UpdateChecker.isDue(last: now - day / 2, now: now), "checked 12 h ago: not due")
 ck(UpdateChecker.isDue(last: now - day, now: now), "checked 24 h ago: due")
+
+ck(MenuLayout.folders(count: 30, size: 10) == [0..<10, 10..<20, 20..<30], "30 items: 1-10, 11-20, 21-30")
+ck(MenuLayout.folders(count: 12, size: 10) == [0..<10, 10..<12], "last folder holds the rest")
+ck(MenuLayout.folders(count: 0, size: 10).isEmpty, "no items, no folders")
+ck(MenuLayout.folders(count: 2, size: 0) == [0..<1, 1..<2], "folder size is at least 1")
+ck(MenuLayout.folderTitle(10..<20) == "11 - 20" && MenuLayout.folderTitle(30..<31) == "31", "folder titles")
+ck(MenuLayout.itemTitle(" a\n\tb ", number: 3, maxLength: 40) == "3. a b", "title on one line, numbered")
+ck(MenuLayout.itemTitle("abcdef", number: nil, maxLength: 3) == "abc…", "long title shortened")
+ck(MenuLayout.clamp(0, to: 1...500) == 1 && MenuLayout.clamp(900, to: 1...500) == 500, "settings stay in range")
+
+var limited = HistoryStore(file: f, key: k, limit: 5)
+for i in 0..<8 { limited.add("n\(i)") }
+ck(limited.items.count == 5 && limited.items[0] == "n7", "custom limit")
+limited.setLimit(2)
+ck(limited.items == ["n7", "n6"] && HistoryStore(file: f, key: k).items == ["n7", "n6"], "lower limit trims list and file")
+limited.clear()
+
+ck(Shortcut.standard.label == "⇧⌘V", "default shortcut")
+ck(Shortcut.problem(keyCode: kVK_ANSI_V, modifiers: cmdKey | shiftKey) == nil, "default shortcut is allowed")
+ck(Shortcut.problem(keyCode: kVK_ANSI_V, modifiers: cmdKey) != nil, "plain paste cannot be taken over")
+ck(Shortcut.problem(keyCode: kVK_ANSI_C, modifiers: cmdKey) != nil, "plain copy cannot be taken over")
+ck(Shortcut.problem(keyCode: kVK_ANSI_V, modifiers: shiftKey) != nil, "typing keys need a modifier")
+ck(Shortcut.symbols(controlKey | optionKey | shiftKey | cmdKey) == "⌃⌥⇧⌘", "modifier order")
 print(n, "passed in total")

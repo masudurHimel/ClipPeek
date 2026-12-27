@@ -63,4 +63,7 @@ fastlane/test_output
 
 # macOS build output
 ClipPeek.app/
+ClipPeek-*.zip
+notes.md
+AppIcon.iconset/
 .DS_Store

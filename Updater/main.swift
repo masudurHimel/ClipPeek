@@ -21,6 +21,7 @@ final class Updater: NSObject, UpdateService, NSXPCListenerDelegate {
             if let error { return reply(nil, error.localizedDescription) }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status == 404 { return reply(nil, "No release has been published yet.") }
+            if status == 403 || status == 429 { return reply(nil, "GitHub is limiting requests from this network. Try again later.") }
             guard status == 200, let data,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let tag = json["tag_name"] as? String
