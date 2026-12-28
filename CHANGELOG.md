@@ -3,7 +3,7 @@
 ## [1.1.0]
 
 - New setting, off by default: **Paste after choosing** presses ⌘V for you once you pick an item. It needs permission under Accessibility in System Settings; without it, ClipPeek only copies, as before
-- Settings no longer opens behind other windows
+- Settings opens on the desktop you are using, and no longer behind other windows
 
 ## [1.0.0]
 
