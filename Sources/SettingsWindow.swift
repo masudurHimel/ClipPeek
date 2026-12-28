@@ -67,6 +67,10 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
+    func windowDidBecomeKey(_ notification: Notification) {
+        model.refreshPasteAccess()
+    }
+
     func windowDidResignKey(_ notification: Notification) {
         model.stopRecordingShortcut()
     }
@@ -130,6 +134,18 @@ private struct GeneralPane: View {
     var body: some View {
         Form {
             Toggle("Launch at login", isOn: Binding(get: { model.launchesAtLogin }, set: model.setLaunchAtLogin))
+            Toggle(isOn: Binding(get: { model.pastesAfterChoosing }, set: model.setPasting)) {
+                Text("Paste after choosing")
+                Text("Presses ⌘V for you. macOS asks you to allow this under Accessibility.")
+            }
+            if model.pastesAfterChoosing, !model.isPasteAllowed {
+                LabeledContent {
+                    Button("Open System Settings", action: model.openPasteSettings)
+                } label: {
+                    Text("Not allowed yet")
+                    Text("Until then, choosing only copies. If ClipPeek is already on in the list, remove it and add it again.")
+                }
+            }
             NumberRow(title: "History limit", unit: "items", value: model.historyLimit,
                       range: AppModel.historyLimits, set: model.setHistoryLimit)
             Toggle(isOn: Binding(get: { model.isSaving }, set: model.setSaving)) {
