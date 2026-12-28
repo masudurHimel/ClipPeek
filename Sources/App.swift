@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // There is no menu bar or Dock icon, so show the window when it is needed to get started.
         if model.shortcutProblem != nil || !UserDefaults.standard.bool(forKey: "hasLaunched") {
             settings.show(.shortcuts)
+        } else if model.pastesAfterChoosing, !model.isPasteAllowed {
+            settings.show(.general) // a new version loses the permission to paste
         }
         UserDefaults.standard.set(true, forKey: "hasLaunched")
     }

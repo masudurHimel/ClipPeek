@@ -65,6 +65,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         if let pane, let index = SettingsPane.allCases.firstIndex(of: pane) { tabs.selectedTabViewItemIndex = index }
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        // macOS may refuse to activate the app; the window must still not open behind others.
+        window.orderFrontRegardless()
     }
 
     func windowDidBecomeKey(_ notification: Notification) {

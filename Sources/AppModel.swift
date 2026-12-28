@@ -139,8 +139,8 @@ final class AppModel: ObservableObject {
 
     func choose(_ text: String) {
         copy(text)
-        refreshPasteAccess()
-        guard pastesAfterChoosing, isPasteAllowed else { return }
+        // Not checked against isPasteAllowed, which can lag behind a permission just given; macOS drops the key press if refused.
+        guard pastesAfterChoosing else { return }
         // Give the menu time to close, so the key press reaches the app behind it.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             if !NSApp.isActive { Paster.pressPaste() }

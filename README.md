@@ -44,7 +44,7 @@ Quit Clipy or any other app that uses ⇧⌘V first, or pick another shortcut in
 - There is no menu bar or Dock icon. **To reach Settings without the shortcut, open ClipPeek from Applications again.**
 - In the first folder, press **1–9** or **0** to copy one of the ten newest items.
 - Hold **Option** to turn an item into its delete action.
-- **Paste after choosing** needs your permission in **System Settings > Privacy & Security > Accessibility**. After an update, remove ClipPeek from that list and add it again; until then it only copies.
+- **Paste after choosing** needs your permission in **System Settings > Privacy & Security > Accessibility**. After an update, remove ClipPeek from that list and add it again; until then it only copies, and Settings opens at launch to remind you.
 - **Pause Recording** ignores new copies until you turn it off, or until ClipPeek restarts.
 - If macOS asks about pasting from other apps, allow it: **System Settings > Privacy & Security > Paste from Other Apps**.
 

@@ -14,10 +14,15 @@ enum Paster {
     }
 
     static func pressPaste() {
-        for isDown in [true, false] {
+        for event in pasteKeys() { event.post(tap: .cghidEventTap) }
+    }
+
+    /// ⌘V down, then up.
+    static func pasteKeys() -> [CGEvent] {
+        [true, false].compactMap { isDown in
             let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: isDown)
             event?.flags = .maskCommand // only ⌘, whatever else is still held down
-            event?.post(tap: .cghidEventTap)
+            return event
         }
     }
 }

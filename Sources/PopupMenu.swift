@@ -17,7 +17,6 @@ final class PopupMenu: NSObject {
         isOpen = true
         defer { isOpen = false }
         model.checkClipboard()
-        model.refreshPasteAccess()
         makeMenu().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
@@ -35,9 +34,6 @@ final class PopupMenu: NSObject {
         menu.addItem(.separator())
         if model.isKeychainBlocked {
             add(to: menu, "Keychain Unavailable: History Is Not Saved", action: nil)
-        }
-        if model.pastesAfterChoosing, !model.isPasteAllowed {
-            add(to: menu, "Allow Pasting in System Settings…", action: #selector(openPasteSettings))
         }
         if let version = model.availableUpdate {
             add(to: menu, "Update Available: \(version)…", action: #selector(openReleasesPage))
@@ -90,7 +86,6 @@ final class PopupMenu: NSObject {
 
     @objc private func clearHistory() { model.clearHistory() }
     @objc private func togglePause() { model.togglePause() }
-    @objc private func openPasteSettings() { model.openPasteSettings() }
     @objc private func openReleasesPage() { model.openReleasesPage() }
     @objc private func showSettings() { openSettings() }
     @objc private func quit() { NSApp.terminate(nil) }
