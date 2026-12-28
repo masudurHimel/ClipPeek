@@ -77,7 +77,7 @@ final class PopupMenu: NSObject {
     }
 
     @objc private func copyItem(_ sender: NSMenuItem) {
-        if let text = sender.representedObject as? String { model.copy(text) }
+        if let text = sender.representedObject as? String { model.choose(text) }
     }
 
     @objc private func deleteItem(_ sender: NSMenuItem) {

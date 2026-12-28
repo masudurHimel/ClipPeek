@@ -34,6 +34,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
         window.isReleasedWhenClosed = false
+        // Open on the desktop in use, also over a full-screen app, instead of switching to where it was last.
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         window.delegate = self
         window.center()
         return window
@@ -65,6 +67,12 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         if let pane, let index = SettingsPane.allCases.firstIndex(of: pane) { tabs.selectedTabViewItemIndex = index }
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        // macOS may refuse to activate the app; the window must still not open behind others.
+        window.orderFrontRegardless()
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        model.refreshPasteAccess()
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -130,6 +138,18 @@ private struct GeneralPane: View {
     var body: some View {
         Form {
             Toggle("Launch at login", isOn: Binding(get: { model.launchesAtLogin }, set: model.setLaunchAtLogin))
+            Toggle(isOn: Binding(get: { model.pastesAfterChoosing }, set: model.setPasting)) {
+                Text("Paste after choosing")
+                Text("Presses ⌘V for you. macOS asks you to allow this under Accessibility.")
+            }
+            if model.pastesAfterChoosing, !model.isPasteAllowed {
+                LabeledContent {
+                    Button("Open System Settings", action: model.openPasteSettings)
+                } label: {
+                    Text("Not allowed yet")
+                    Text("Until then, choosing only copies. If ClipPeek is already on in the list, remove it and add it again.")
+                }
+            }
             NumberRow(title: "History limit", unit: "items", value: model.historyLimit,
                       range: AppModel.historyLimits, set: model.setHistoryLimit)
             Toggle(isOn: Binding(get: { model.isSaving }, set: model.setSaving)) {

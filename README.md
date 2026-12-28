@@ -15,13 +15,13 @@ Press **⇧⌘V** anywhere and your recent copies open at the pointer:
     ─────────────────
     Quit ClipPeek      ⌘Q
 
-Choose an item to copy it, then paste with **⌘V** as usual. ClipPeek never touches ⌘V itself.
+Choose an item to copy it, then paste with **⌘V** as usual. To have ClipPeek paste it for you, turn on **Paste after choosing** in Settings.
 
 ## Principles
 
 1. **No network.** The app has no network code and no network permission, so macOS refuses any connection it tries to make. The one exception is the update check, which lives in a separate helper.
 2. **Nothing kept without asking.** History lives in memory and is gone when you quit, unless you turn on saving. Saved history is always encrypted.
-3. **As few permissions as possible.** No Accessibility, no Screen Recording, no Full Disk Access. That is why ClipPeek copies and you paste.
+3. **As few permissions as possible.** None are needed to start. Only **Paste after choosing**, which is off by default, needs one: macOS lists it under Accessibility. ClipPeek uses it to press ⌘V and has no code that reads other apps or your typing. No Screen Recording, no Full Disk Access.
 4. **Nothing from third parties.** No dependencies, analytics, crash reports or accounts.
 5. **Small enough to read.** History only: no snippets, no images, no sync.
 
@@ -44,6 +44,7 @@ Quit Clipy or any other app that uses ⇧⌘V first, or pick another shortcut in
 - There is no menu bar or Dock icon. **To reach Settings without the shortcut, open ClipPeek from Applications again.**
 - In the first folder, press **1–9** or **0** to copy one of the ten newest items.
 - Hold **Option** to turn an item into its delete action.
+- **Paste after choosing** needs your permission in **System Settings > Privacy & Security > Accessibility**. After an update, remove ClipPeek from that list and add it again; until then it only copies, and Settings opens at launch to remind you.
 - **Pause Recording** ignores new copies until you turn it off, or until ClipPeek restarts.
 - If macOS asks about pasting from other apps, allow it: **System Settings > Privacy & Security > Paste from Other Apps**.
 
@@ -58,6 +59,7 @@ Quit Clipy or any other app that uses ⇧⌘V first, or pick another shortcut in
 | Tab | What it holds | Default |
 |---|---|---|
 | General | Launch at login | Off |
+| | Paste after choosing | Off |
 | | History limit, up to 500 items | 30 |
 | | Save history after quit | Off |
 | | Ask before clearing history | On |
@@ -89,7 +91,7 @@ The first should list only `app-sandbox`. The second should print nothing, even 
     bash build.sh install     # also copy to /Applications and open it
     bash build.sh universal   # Apple silicon and Intel, as released
 
-A locally signed app gets a new identity on each build, so with saving on, macOS may ask for Keychain access again. Set `SIGN_ID` (see `build.sh`) to avoid that.
+A locally signed app gets a new identity on each build, so with saving on, macOS may ask for Keychain access again, and permission to paste has to be given again. Set `SIGN_ID` (see `build.sh`) to avoid that.
 
 **To release:** raise `CFBundleShortVersionString` in `Info.plist`, add a matching section to `CHANGELOG.md`, and merge to `master`. GitHub Actions builds and publishes it.
 

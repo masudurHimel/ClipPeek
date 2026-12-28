@@ -34,6 +34,9 @@ final class AppModel: ObservableObject {
     @Published var asksBeforeClearing: Bool { didSet { defaults.set(asksBeforeClearing, forKey: "asksBeforeClearing") } }
     @Published private(set) var excludedApps: [String] { didSet { defaults.set(excludedApps, forKey: "excludedApps") } }
 
+    @Published private(set) var pastesAfterChoosing: Bool
+    @Published private(set) var isPasteAllowed = Paster.isAllowed
+
     @Published private(set) var isSaving: Bool
     @Published private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -78,6 +81,7 @@ final class AppModel: ObservableObject {
         asksBeforeClearing = defaults.bool(forKey: "asksBeforeClearing")
         excludedApps = defaults.stringArray(forKey: "excludedApps") ?? []
         checksAutomatically = defaults.bool(forKey: "autoCheckForUpdates")
+        pastesAfterChoosing = defaults.bool(forKey: "pastesAfterChoosing")
         shortcut = defaults.data(forKey: "shortcut")
             .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) } ?? .standard
 
@@ -133,6 +137,16 @@ final class AppModel: ObservableObject {
         history.add(text) // moves it to the top
     }
 
+    func choose(_ text: String) {
+        copy(text)
+        // Not checked against isPasteAllowed, which can lag behind a permission just given; macOS drops the key press if refused.
+        guard pastesAfterChoosing else { return }
+        // Give the menu time to close, so the key press reaches the app behind it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            if !NSApp.isActive { Paster.pressPaste() }
+        }
+    }
+
     func delete(_ text: String) {
         history.remove(text)
     }
@@ -171,6 +185,21 @@ final class AppModel: ObservableObject {
     func setTitleLength(_ value: Int) {
         titleLength = MenuLayout.clamp(value, to: Self.titleLengths)
         defaults.set(titleLength, forKey: "titleLength")
+    }
+
+    func setPasting(_ isOn: Bool) {
+        pastesAfterChoosing = isOn
+        defaults.set(isOn, forKey: "pastesAfterChoosing")
+        refreshPasteAccess()
+        if isOn, !isPasteAllowed { Paster.requestAccess() }
+    }
+
+    func refreshPasteAccess() {
+        isPasteAllowed = Paster.isAllowed
+    }
+
+    func openPasteSettings() {
+        NSWorkspace.shared.open(Paster.settingsPage)
     }
 
     func setSaving(_ isOn: Bool) {
